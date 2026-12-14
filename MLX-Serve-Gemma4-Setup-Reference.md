@@ -10,7 +10,7 @@
 
 This document records the working local setup and the three model workflows:
 
-1. **Chat Model** — Gemma 4 26B A4B (4-bit MLX)
+1. **Chat Models** — Gemma 4 26B A4B (4-bit MLX) and Gemma 4 26B A4B Heretic v2 (4-bit MLX)
 2. **Image Generation** — FLUX.2 Klein 4B (4-bit MLX)
 3. **Video Generation** — LTX-2.5 MLX-Serve (4-bit)
 
@@ -308,6 +308,92 @@ python3 test_mlx.py
 
 ---
 
+
+## 2.6 Alternative chat model — Gemma 4 26B A4B Heretic v2
+
+This is an uncensored/abliterated variant of Gemma 4 26B A4B instruction-tuned, prepared as an MLX 4-bit checkpoint. It is an alternative chat model; it does not replace or overwrite the standard Gemma model.
+
+| Property | Value |
+|---|---|
+| Hugging Face repository / model ID | `dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx` |
+| Role | Alternative chat; text and image input |
+| Base model | Gemma 4 26B A4B IT QAT |
+| Format | MLX 4-bit, QAT-aligned |
+| Reported repository size | Approximately 17.0 GB |
+| Model directory | `~/.mlx-serve/models/dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx` |
+| Vision | Vision tower included; image input is supported by the model checkpoint |
+
+Hugging Face model card:
+
+https://huggingface.co/dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx
+
+### Download the model
+
+Use the Hugging Face CLI to download the complete repository into the MLX-Serve model store:
+
+```bash
+hf download dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx \
+  --local-dir "$HOME/.mlx-serve/models/dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx"
+```
+
+If `hf` is unavailable:
+
+```bash
+python3 -m pip install -U huggingface_hub
+hf --help
+```
+
+Verify the downloaded files:
+
+```bash
+ls -lah "$HOME/.mlx-serve/models/dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx"
+```
+
+The repository is approximately 17 GB. Allow additional unified memory for the runtime, KV cache, and image-processing components.
+
+### Rescan and check whether MLX-Serve recognizes it
+
+With the MLX-Serve server running:
+
+```bash
+curl -X POST http://127.0.0.1:11234/v1/models/rescan
+curl -s http://127.0.0.1:11234/v1/models
+```
+
+Look for this exact model ID:
+
+```text
+dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx
+```
+
+**Compatibility note:** The Hugging Face model card documents use with `mlx-vlm` and provides a working MLX-VLM loading example. The model card does not establish that every MLX-Serve version can load this checkpoint directly. Treat MLX-Serve discovery and browser-chat loading as a verification step on this installation. If the model appears after rescan, select it in the Chat interface and test a short prompt before relying on it. If it does not appear or fails to load, do not rename the model folder or assume that a rescan makes an unsupported architecture compatible; use the model card's `mlx-vlm` route as the documented fallback.
+
+### Model characteristics and caveats
+
+- This is a Heretic/abliterated derivative, not the standard Gemma instruction model.
+- The checkpoint is QAT-aligned: the model card describes 4-bit group-32 weights, with some modified tensors stored at 8-bit and the router/vision tower in BF16.
+- The model card reports approximately 17.0 GB on disk and includes a BF16 vision tower of approximately 1.15 GB.
+- Its model card reports text and image input support.
+- The model author states that the weights are intended for research and experimentation and asks that they not be deployed in public or end-user-facing services. Keep this caveat in mind when choosing where to use the model.
+
+### Verify the loaded model
+
+After selecting it in the Chat interface, check:
+
+```bash
+mlxloaded
+```
+
+Or inspect the full registry:
+
+```bash
+curl -s http://127.0.0.1:11234/v1/models
+```
+
+The standard Gemma model and Heretic variant are separate model folders. Switching between them should follow the same single-active-model behaviour observed in this MLX-Serve setup; verify the `loaded` state in the API response.
+
+---
+
 # 3. Image Generation — FLUX.2 Klein 4B
 
 ## 3.1 Model details
@@ -584,7 +670,8 @@ All three models use the same MLX-Serve installation and default model store.
 
 | Task | Model ID | Format | Approx. disk size | Capability |
 |---|---|---:|---:|---|
-| Chat / vision understanding | `mlx-community/gemma-4-26b-a4b-it-4bit` | MLX 4-bit | ~15 GB | Chat; vision understanding |
+| Standard chat / vision understanding | `mlx-community/gemma-4-26b-a4b-it-4bit` | MLX 4-bit | ~15 GB | Chat; vision understanding |
+| Uncensored alternative chat / vision | `dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx` | MLX 4-bit QAT-aligned | ~17.0 GB | Chat; image input |
 | Image generation | `mlx-community/flux2-klein-4b-4bit` | MLX 4-bit | ~4.61 GB | Image |
 | Video generation | `ddalcu/LTX-2.5-MLX-Serve-4bit` | MLX 4-bit | ~32.06 GB | Text-to-video; image-to-video; audio/video |
 
@@ -592,7 +679,8 @@ All three models use the same MLX-Serve installation and default model store.
 
 | What you want to do | Select |
 |---|---|
-| Chat, coding, reasoning, image understanding | Gemma 4 26B A4B |
+| Standard chat, coding, reasoning, image understanding | Gemma 4 26B A4B |
+| Alternative uncensored/abliterated chat | Gemma 4 26B A4B Heretic v2 (verify MLX-Serve compatibility first) |
 | Generate a still image | FLUX.2 Klein 4B |
 | Generate a video from a text prompt | LTX-2.5 MLX-Serve |
 | Generate a video from an image | LTX-2.5 MLX-Serve |
@@ -678,6 +766,7 @@ The models remain stored locally even when unloaded. Unloading a model from memo
 
 - MLX-Serve repository: https://github.com/ddalcu/mlx-serve
 - Gemma 4 MLX model: https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit
+- Gemma 4 26B A4B Heretic v2 MLX model: https://huggingface.co/dima6312/gemma-4-26B-A4B-heretic-v2-qat-aligned-4bit-mlx
 - FLUX.2 Klein 4B MLX model: https://huggingface.co/mlx-community/flux2-klein-4b-4bit
 - LTX-2.5 MLX-Serve model: https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit
 - Apple MLX: https://github.com/ml-explore/mlx
