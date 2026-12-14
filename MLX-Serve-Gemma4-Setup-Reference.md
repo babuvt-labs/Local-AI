@@ -404,3 +404,133 @@ which mlx-serve
 -   Selected MLX model:
     https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit
 -   Apple MLX: https://github.com/ml-explore/mlx
+
+## 12. Add FLUX.2 Klein 4B image generation manually
+
+Image generation was added successfully to the same MLX-Serve CLI server
+without changing the default model directory or removing the existing
+Gemma model.
+
+### Model
+
+- Hugging Face repository:
+  `mlx-community/flux2-klein-4b-4bit`
+- Repository files:
+  https://huggingface.co/mlx-community/flux2-klein-4b-4bit/tree/main
+- MLX-Serve model ID:
+  `mlx-community/flux2-klein-4b-4bit`
+- Reported on-disk size after registration: 4,608,176,698 bytes
+  (approximately 4.61 GB).
+- Modality/capability reported by `/v1/models`: `image`.
+
+### Download from Hugging Face using the `hf` CLI
+
+Install or update the Hugging Face CLI:
+
+``` bash
+python3 -m pip install -U huggingface_hub
+```
+
+Verify that the `hf` command is available:
+
+``` bash
+hf --help
+```
+
+Download the complete model repository directly from Hugging Face into
+MLX-Serve's active model directory:
+
+``` bash
+hf download mlx-community/flux2-klein-4b-4bit \\
+  --local-dir "$HOME/.mlx-serve/models/mlx-community/flux2-klein-4b-4bit"
+```
+
+For this public repository, login is normally not required. If Hugging
+Face requests authentication, sign in with:
+
+``` bash
+hf auth login
+```
+
+Verify the downloaded files:
+
+``` bash
+ls -lah "$HOME/.mlx-serve/models/mlx-community/flux2-klein-4b-4bit"
+```
+
+The complete model folder should therefore be:
+
+``` text
+/Users/babuvt/.mlx-serve/models/mlx-community/flux2-klein-4b-4bit/
+```
+
+Do not put the files in `~/Documents/ai-playground/models`; that is not
+the active MLX-Serve model store. Download the complete repository,
+including its configuration and supporting files, rather than only a
+weights file.
+
+### Rescan the model directory
+
+With the MLX-Serve server running on port 11234, run:
+
+``` bash
+curl -X POST http://127.0.0.1:11234/v1/models/rescan
+```
+
+Then inspect the model registry:
+
+``` bash
+curl -s http://127.0.0.1:11234/v1/models
+```
+
+A successfully discovered FLUX entry should identify:
+
+``` json
+{
+  "id": "mlx-community/flux2-klein-4b-4bit",
+  "loaded": false,
+  "state": "unloaded",
+  "bytes_on_disk": 4608176698,
+  "capabilities": ["image"],
+  "modality": "image",
+  "engines": ["mlx"]
+}
+```
+
+Other fields and values in the live response can vary by server version
+and runtime state. The key checks are the model ID and image capability.
+
+### Select it in the MLX-Serve UI
+
+1. Open `http://localhost:11234`.
+2. Go to **Images**.
+3. Select **Change Model**.
+4. Choose `mlx-community/flux2-klein-4b-4bit`.
+5. Generate an image.
+
+The model may initially appear as unloaded in `/v1/models`; this is
+expected. It is loaded on demand when selected/used for image generation.
+
+### Troubleshooting and notes
+
+- `hf: command not found` means the Hugging Face CLI is not installed.
+  Browser download avoids needing to install it.
+- `mlx-serve pull mlx-community/flux2-klein-4b-4bit` failed in this
+  setup with `has no weights this pull can fetch`. Manual browser
+  download followed by a model-directory rescan worked.
+- The `GET /v1/models` response initially listed only Gemma. After the
+  FLUX files were placed in the model directory and the rescan endpoint
+  was called, the response listed FLUX with `capabilities: ["image"]`.
+- The Images tab then successfully selected the model and image
+  generation worked.
+- Gemma remained installed in the default model directory. No deletion
+  or change to the model directory was required.
+- Full Xcode and the Hugging Face CLI were not required for this manual
+  installation path.
+
+### Final model inventory
+
+| Model | Role | Format | Model directory |
+|---|---|---|---|
+| `mlx-community/gemma-4-26b-a4b-it-4bit` | Chat / vision understanding | MLX 4-bit | `~/.mlx-serve/models/mlx-community/gemma-4-26b-a4b-it-4bit` |
+| `mlx-community/flux2-klein-4b-4bit` | Image generation | MLX 4-bit | `~/.mlx-serve/models/mlx-community/flux2-klein-4b-4bit` |
